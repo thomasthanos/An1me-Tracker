@@ -11,6 +11,26 @@ All notable changes to **An1me.to Tracker**.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 The version in `manifest.json` is the single source of truth.
 
+## [8.4.2] — 2026-12-09
+
+### Added
+
+- **Firefox package.** Add `--target firefox` to generate `dist/an1me-tracker-firefox/` and a versioned ZIP. The target uses Manifest V3 background scripts, a stable Gecko ID, Firefox 140 minimum version, and `sidebar_action` for the library sidebar. The unsigned ZIP supports temporary installation through `about:debugging`.
+- **Firefox regression coverage.** Verify the generated manifest, ZIP and runtime icons; execute every background script in an event-page environment; and check popup startup and notification options.
+
+### Fixed
+
+- **Background startup in Firefox.** Guard worker-only `importScripts` calls and load shared dependencies in manifest order so the background can run as an event page with `window` and `document`.
+- **AniList startup ordering.** Expose an idempotent startup check and call it after the background storage functions become available, preserving periodic alarms and recovery of interrupted or retrying syncs.
+- **Firefox notifications.** Remove unsupported notification buttons and `requireInteraction` options on `moz-extension:` pages, and tolerate unavailable click-event APIs.
+- **Boot and platform detection.** Recognize Firefox extension URLs and the generated background page so startup checks and platform discovery use the correct background or popup modules.
+- **Background authentication changes.** Apply auth mutations directly when the background auth coordinator exists, including Firefox event pages, instead of routing the request back through runtime messaging.
+
+### Changed
+
+- **Package validation and CI.** Validate referenced background scripts and sidebar files, and build Chrome, Safari and Firefox packages in the Windows/Linux package jobs. All targets continue to exclude native iOS icon sources.
+- **Installation and release documentation.** Document temporary Firefox installation, email/password login and the existing Chromium-only OAuth redirect support. Update the manifest, README/iOS download links, generated version artwork, and release notes together for 8.4.2.
+
 ## [8.4.1] — 2026-11-17
 
 ### Fixed

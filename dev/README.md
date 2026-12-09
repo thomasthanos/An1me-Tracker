@@ -7,7 +7,7 @@ by the extension, so these tools do no work on an iPhone or in the library UI.
 ```text
 An1me-Tracker/
 ├── manifest.json              Version, permissions and browser entry points
-├── background.js              MV3 service worker
+├── background.js              MV3 service worker / Firefox event page
 ├── popup.html                 Library and settings entry point
 ├── src/                       Browser runtime and shared resources
 │   └── icons/ios/             Native icon sources; excluded from browser packages
@@ -66,6 +66,7 @@ imports. Re-record grouping snapshots only with a reviewed diff.
 ```sh
 node dev/scripts/package.js --zip
 node dev/scripts/package.js --target safari --zip
+node dev/scripts/package.js --target firefox --zip
 node dev/scripts/build-hero.js
 ```
 
@@ -73,6 +74,7 @@ node dev/scripts/build-hero.js
 | --- | --- |
 | Default package | `dist/an1me-tracker/` |
 | Safari package | `dist/an1me-tracker-safari/` |
+| Firefox package | `dist/an1me-tracker-firefox/` |
 | `--zip` | `dist/<package-name>-<manifest-version>.zip` |
 | `build-hero.js` | Referenced README and companion SVGs in `.github/assets/` |
 
@@ -80,8 +82,14 @@ Packaging copies only `manifest.json`, `background.js`, `popup.html` and `src/`,
 native icon sources in `src/icons/ios/`. It validates the files referenced by the manifest,
 popup scripts/styles and service-worker imports. A missing reference fails packaging.
 
-The Safari package filters unsupported manifest permissions; it does not keep a separate source
-manifest. GitHub's macOS workflow generates its Xcode project into `build/`, applies the native
+The Safari package filters unsupported manifest permissions. The Firefox package replaces the service
+worker with ordered background scripts, maps the side panel to `sidebar_action`, and adds a stable Gecko
+ID and Firefox 140 minimum version. Its unsigned ZIP can be loaded temporarily through `about:debugging`;
+Mozilla signing is a separate distribution step. Browser targets share the source manifest and runtime
+files. The regression suites verify the Firefox background scripts, popup startup, and notification options,
+and the package CI job builds all three targets.
+
+GitHub's macOS workflow generates its Xcode project into `build/`, applies the native
 resources using `setup-ios-icons.js` and `setup-ios-ui.js`, then builds the IPA and uses
 `sidestore-source.js` to publish SideStore metadata. `manifest.json` remains the version source.
 

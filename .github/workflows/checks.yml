@@ -35,6 +35,8 @@ jobs:
         run: node dev/scripts/package.js --zip
       - name: Safari package
         run: node dev/scripts/package.js --target safari --zip
+      - name: Firefox package
+        run: node dev/scripts/package.js --target firefox --zip
 
   browser-tests:
     name: Browser integration tests (required)
