@@ -163,8 +163,8 @@
     document.documentElement.classList.add(isMobileDevice() ? "is-mobile" : "is-desktop");
   }
 
-  // Only the worker needs it (pages have maxTouchPoints), and content scripts have no getPlatformInfo.
-  if (typeof document === "undefined") {
+  // Only the background context needs it (pages have maxTouchPoints), and content scripts have no getPlatformInfo.
+  if (typeof document === "undefined" || (typeof location !== "undefined" && /_generated_background_page\.html$/i.test(location.pathname || ""))) {
     try {
       const runtime = root.chrome?.runtime;
       if (typeof runtime?.getPlatformInfo === "function") {

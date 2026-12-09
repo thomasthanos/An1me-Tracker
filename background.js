@@ -1,33 +1,35 @@
-// background.js — MV3 service worker: Firebase auth/token refresh, Firestore
+// background.js — MV3 service worker (or Firefox event page): Firebase auth/token refresh, Firestore
 // read/write sync (full + progress), debounced cloud polling, daily quota
-// cleanup, and alarm-driven retries. Shared fetchers/jobs loaded via importScripts.
-importScripts(
-  "src/common/utils.js",
-  "src/common/website-access.js",
-  "src/common/data/library-keys.js",
-  "src/common/data/speed-preferences.js",
-  "src/common/logger.js",
-  "src/common/cloud.js",
-  "src/background/sync/session-context.js",
-  "src/background/sync/library-slots.js",
-  "src/background/sync/firestore-adapter.js",
-  "src/common/data/cache-policy.js",
-  "src/common/data/zoned-time.js",
-  "src/common/data/title-match.js",
-  "src/common/data/media-type.js",
-  "src/common/data/entry-state.js",
-  "src/common/data/anime-identity.js",
-  "src/common/data/multipart-mappings.js",
-  "src/background/fetchers/aniskip.js",
-  "src/background/fetchers/filler-discovery.js",
-  "src/background/fetchers/an1me-gateway.js",
-  "src/background/fetchers/an1me-scraper.js",
-  "src/background/notification-coordinator.js",
-  "src/background/sync/watchlist-sync.js",
-  "src/background/jobs/metadata-repair.js",
-  "src/background/anime-resolver.js",
-  "src/background/jobs/smart-notifications.js",
-);
+// cleanup, and alarm-driven retries. Shared fetchers/jobs loaded via importScripts in workers.
+if (typeof importScripts === "function") {
+  importScripts(
+    "src/common/utils.js",
+    "src/common/website-access.js",
+    "src/common/data/library-keys.js",
+    "src/common/data/speed-preferences.js",
+    "src/common/logger.js",
+    "src/common/cloud.js",
+    "src/background/sync/session-context.js",
+    "src/background/sync/library-slots.js",
+    "src/background/sync/firestore-adapter.js",
+    "src/common/data/cache-policy.js",
+    "src/common/data/zoned-time.js",
+    "src/common/data/title-match.js",
+    "src/common/data/media-type.js",
+    "src/common/data/entry-state.js",
+    "src/common/data/anime-identity.js",
+    "src/common/data/multipart-mappings.js",
+    "src/background/fetchers/aniskip.js",
+    "src/background/fetchers/filler-discovery.js",
+    "src/background/fetchers/an1me-gateway.js",
+    "src/background/fetchers/an1me-scraper.js",
+    "src/background/notification-coordinator.js",
+    "src/background/sync/watchlist-sync.js",
+    "src/background/jobs/metadata-repair.js",
+    "src/background/anime-resolver.js",
+    "src/background/jobs/smart-notifications.js",
+  );
+}
 
 const FIREBASE_API_KEY = (self.firebaseConfig && self.firebaseConfig.apiKey) || "";
 async function websiteAccessAllowed() {
@@ -47,10 +49,11 @@ const CLOUD_CONSUMER_POLL_MIN_GAP_MS = 3 * 60 * 1000;
 const SessionContext = self.AnimeTrackerSessionContext;
 const FirestoreAdapter = self.AnimeTrackerFirestoreAdapter;
 
-importScripts("src/common/data/merge-utils.js");
+if (typeof importScripts === "function") importScripts("src/common/data/merge-utils.js");
 
-importScripts("src/common/data/anilist-core.js", "src/background/sync/anilist-sync.js", "src/background/jobs/airing-schedule.js");
-importScripts("src/common/boot-check.js");
+if (typeof importScripts === "function") importScripts("src/common/data/anilist-core.js", "src/background/sync/anilist-sync.js", "src/background/jobs/airing-schedule.js");
+if (typeof importScripts === "function") importScripts("src/common/boot-check.js");
+self.AnimeTrackerAniListSync?.runStartupCheck?.();
 
 const sharedMergeUtils = self.AnimeTrackerMergeUtils || {};
 const missingMergeUtil = (name) => () => { throw new Error(`[BG] Missing shared merge util: ${name}`); };

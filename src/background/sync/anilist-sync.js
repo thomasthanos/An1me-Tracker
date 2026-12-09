@@ -280,55 +280,61 @@
     if (!existing) await chrome.alarms.create(PUSH_ALARM_PERIODIC, { delayInMinutes: 5, periodInMinutes: 30 });
     armPushAlarm(1);
   }
-  self.AnimeTrackerAniListSync = { resumeAfterAccess };
+  let _startupChecked = false;
+  function runStartupCheck() {
+    if (_startupChecked) return;
+    _startupChecked = true;
+    bgStorageGet([STATUS_KEY, Core.AUTH_KEY]).then((s) => {
+      const st = s[STATUS_KEY];
+      const auth = s[Core.AUTH_KEY];
+      const connected = !!(auth && auth.accessToken && (!auth.expiresAt || auth.expiresAt > Date.now()));
 
-  bgStorageGet([STATUS_KEY, Core.AUTH_KEY]).then((s) => {
-    const st = s[STATUS_KEY];
-    const auth = s[Core.AUTH_KEY];
-    const connected = !!(auth && auth.accessToken && (!auth.expiresAt || auth.expiresAt > Date.now()));
-
-    if (isMobile()) {
-      try {
-        chrome.alarms.clear(PUSH_ALARM_PERIODIC);
-        chrome.alarms.clear(PUSH_ALARM);
-      } catch {}
-      if (st?.state !== "disabled" || st.reason !== "mobile") {
-        writeStatus({ state: "disabled", reason: "mobile", finishedAt: Date.now() }).catch(() => {});
+      if (isMobile()) {
+        try {
+          chrome.alarms.clear(PUSH_ALARM_PERIODIC);
+          chrome.alarms.clear(PUSH_ALARM);
+        } catch {}
+        if (st?.state !== "disabled" || st.reason !== "mobile") {
+          writeStatus({ state: "disabled", reason: "mobile", finishedAt: Date.now() }).catch(() => {});
+        }
+        return;
       }
-      return;
-    }
 
-    if (connected) {
-      // Only arm it if it is not already armed with this period. This block runs on EVERY worker
-      // start, and a signed-in user's worker is woken at least every 4 minutes by the periodic full
-      // sync - re-creating the alarm each time pushed its 5-minute first fire back again, so the
-      // periodic push almost never ran.
-      chrome.alarms
-        .get(PUSH_ALARM_PERIODIC)
-        .then((existing) => {
-          if (existing && Number(existing.periodInMinutes) === 30) return;
-          if (!self.AnimeTrackerWebsiteAccess?.isPaused()) return chrome.alarms.create(PUSH_ALARM_PERIODIC, { delayInMinutes: 5, periodInMinutes: 30 });
-        })
-        .catch(() => {});
-    } else {
-      try {
-        chrome.alarms.clear(PUSH_ALARM_PERIODIC);
-      } catch {}
-    }
-
-    if (st && st.state === "running") {
-      const staleMs = 3 * 60 * 1000;
-      const lastAdvanced = st.advancedAt || st.updatedAt || 0;
-      if (Date.now() - lastAdvanced > staleMs) {
-        // Interrupted mid-run (update/SW kill) — resume right away instead of
-        // waiting on an alarm that mobile browsers may never fire.
-        runBackgroundPush("startup-recovery").catch(() => {});
+      if (connected) {
+        // Only arm it if it is not already armed with this period. This block runs on EVERY worker
+        // start, and a signed-in user's worker is woken at least every 4 minutes by the periodic full
+        // sync - re-creating the alarm each time pushed its 5-minute first fire back again, so the
+        // periodic push almost never ran.
+        chrome.alarms
+          .get(PUSH_ALARM_PERIODIC)
+          .then((existing) => {
+            if (existing && Number(existing.periodInMinutes) === 30) return;
+            if (!self.AnimeTrackerWebsiteAccess?.isPaused()) return chrome.alarms.create(PUSH_ALARM_PERIODIC, { delayInMinutes: 5, periodInMinutes: 30 });
+          })
+          .catch(() => {});
       } else {
-        armPushAlarm(1);
+        try {
+          chrome.alarms.clear(PUSH_ALARM_PERIODIC);
+        } catch {}
       }
-    } else if (connected && st && st.state === "retrying" && st.retryAt && st.retryAt > Date.now()) {
-      const mins = Math.max(1, Math.round((st.retryAt - Date.now()) / 60000));
-      armPushAlarm(mins);
-    }
-  }).catch(() => {});
+
+      if (st && st.state === "running") {
+        const staleMs = 3 * 60 * 1000;
+        const lastAdvanced = st.advancedAt || st.updatedAt || 0;
+        if (Date.now() - lastAdvanced > staleMs) {
+          // Interrupted mid-run (update/SW kill) — resume right away instead of
+          // waiting on an alarm that mobile browsers may never fire.
+          runBackgroundPush("startup-recovery").catch(() => {});
+        } else {
+          armPushAlarm(1);
+        }
+      } else if (connected && st && st.state === "retrying" && st.retryAt && st.retryAt > Date.now()) {
+        const mins = Math.max(1, Math.round((st.retryAt - Date.now()) / 60000));
+        armPushAlarm(mins);
+      }
+    }).catch(() => {});
+  }
+
+  self.AnimeTrackerAniListSync = { resumeAfterAccess, runStartupCheck };
+  if (typeof bgStorageGet === "function") runStartupCheck();
 })();

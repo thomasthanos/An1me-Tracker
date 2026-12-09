@@ -6,7 +6,7 @@
 </picture>
 
 <p>
-  <a href="CHANGELOG.md"><img src=".github/assets/badge-v-tracker.svg" height="24" alt="Version 8.4.1"></a>
+  <a href="CHANGELOG.md"><img src=".github/assets/badge-v-tracker.svg" height="24" alt="Version 8.4.2"></a>
   <a href="manifest.json"><img src=".github/assets/badge-manifest.svg" height="24" alt="Manifest V3"></a>
   <a href="PRIVACY.md"><img src=".github/assets/badge-cloud-sync.svg" height="24" alt="Cloud sync optional"></a>
 </p>
@@ -60,7 +60,7 @@ The tracker works locally without an account. Metadata lookups still contact the
 
 ## Choose your setup
 
-**Desktop:** Chrome, Edge or Brave. **iPhone:** Safari on iOS 26.2+, through SideStore with a free Apple ID.
+**Desktop:** Chrome, Edge or Brave; a separate Firefox 140+ package is available for temporary installation. **iPhone:** Safari on iOS 26.2+, through SideStore with a free Apple ID.
 
 <details>
 <summary><b>💻 Desktop — install in four steps</b></summary>
@@ -75,6 +75,20 @@ Desktop needs no build step. Keep the extracted folder in place so the browser c
 </details>
 
 <details>
+<summary><b>🦊 Firefox — temporary installation</b></summary>
+
+1. [Download the Firefox ZIP](https://github.com/thomasthanos/An1me-Tracker/releases/download/tracker-v8.4.2/an1me-tracker-firefox-8.4.2.zip) and extract it.
+2. Open `about:debugging#/runtime/this-firefox` in Firefox 140 or newer.
+3. Choose **Load Temporary Add-on** and select the extracted `manifest.json`.
+4. Open the extension from the toolbar, or choose it in Firefox's sidebar.
+
+The Firefox ZIP is unsigned. This temporary installation lasts until Firefox restarts; permanent installation requires Mozilla signing. See [Mozilla's installation guide](https://extensionworkshop.com/documentation/develop/temporary-installation-in-firefox/).
+
+Use **email and password** for tracker sign-in. Google and AniList login windows are configured for Chromium redirects; connect AniList on Chrome, Edge or Brave and sync that account to Firefox through Firebase.
+
+</details>
+
+<details>
 <summary><b>📱 iPhone — SideStore source &amp; IPA</b></summary>
 
 Follow the [iPhone setup guide](IOS.md) to install SideStore, enable the Safari extension and allow its website access.
@@ -85,7 +99,7 @@ Add this URL in **SideStore → Sources → +**:
 https://github.com/thomasthanos/An1me-Tracker/releases/download/tracker-source/source.json
 ```
 
-[Download An1meTracker-8.4.1.ipa](https://github.com/thomasthanos/An1me-Tracker/releases/download/tracker-v8.4.1/An1meTracker-8.4.1.ipa) · [All releases](https://github.com/thomasthanos/An1me-Tracker/releases)
+[Download An1meTracker-8.4.2.ipa](https://github.com/thomasthanos/An1me-Tracker/releases/download/tracker-v8.4.2/An1meTracker-8.4.2.ipa) · [All releases](https://github.com/thomasthanos/An1me-Tracker/releases)
 
 The source URL is for **Add Source**; the IPA is for **My Apps → +**. Keep LocalDevVPN connected while installing or refreshing.
 
@@ -139,7 +153,7 @@ Desktop needs no build step; the extension uses vanilla JavaScript.
 
 ```text
 manifest.json   Browser entry point and permissions
-background.js   MV3 service worker: sync, alarms, storage
+background.js   MV3 service worker / Firefox event page: sync, alarms, storage
 popup.html      Library and settings UI
 src/            Content scripts, player hooks, cloud and shared modules
 dev/scripts/    Packaging, iOS utilities and documentation artwork
@@ -154,6 +168,7 @@ build/          Generated Xcode project and IPA (ignored)
 ```sh
 node dev/scripts/package.js --zip
 node dev/scripts/package.js --target safari --zip
+node dev/scripts/package.js --target firefox --zip
 node dev/scripts/build-hero.js  # Regenerate all documentation SVGs from manifest.json
 ```
 

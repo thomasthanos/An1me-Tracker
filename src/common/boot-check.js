@@ -4,7 +4,10 @@
 (function () {
   "use strict";
   let label, ns, required;
-  if (typeof window === "undefined") {
+  const isBackgroundPage =
+    typeof window === "undefined" ||
+    (typeof location !== "undefined" && /_generated_background_page\.html$/i.test(location.pathname || ""));
+  if (isBackgroundPage) {
     label = "background";
     ns = self;
     required = [
@@ -15,7 +18,7 @@
       "AnimeTrackerNotificationCoordinator",
       "AnimeTrackerAnimeResolver",
     ];
-  } else if (/^(?:chrome|safari-web)-extension:$/.test(location.protocol)) {
+  } else if (/^(?:chrome|safari-web|moz)-extension:$/.test(location.protocol)) {
     // popup / side panel (chrome-extension: in Chrome, safari-web-extension: in Safari). NB: the shared
     // logger.js also creates window.AnimeTrackerContent here, so detect the context by protocol — not by
     // which namespace object exists.

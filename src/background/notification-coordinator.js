@@ -14,6 +14,13 @@
   // Safari has no chrome.notifications. With nothing to deliver to, items are accepted and dropped
   // so their producers stop retrying them; the popup still shows unlocked badges.
   const SUPPORTED = typeof chrome.notifications?.create === "function";
+  const IS_FIREFOX = typeof location !== "undefined" && location.protocol === "moz-extension:";
+
+  function sanitizeNotificationOptions(options) {
+    if (!IS_FIREFOX || !options || typeof options !== "object") return options;
+    const { requireInteraction: _ignoredRequireInteraction, buttons: _ignoredButtons, ...rest } = options;
+    return rest;
+  }
 
   let deliveryTail = Promise.resolve();
 
@@ -100,7 +107,7 @@
   function notificationCreate(notificationId, options) {
     return new Promise((resolve, reject) => {
       try {
-        chrome.notifications.create(notificationId, options, (createdId) => {
+        chrome.notifications.create(notificationId, sanitizeNotificationOptions(options), (createdId) => {
           const runtimeError = chrome.runtime.lastError;
           if (runtimeError) {
             reject(new Error(runtimeError.message));
@@ -516,11 +523,11 @@
   }
 
   if (SUPPORTED) {
-    chrome.notifications.onClicked.addListener((notificationId) => {
+    chrome.notifications.onClicked?.addListener((notificationId) => {
       handleNotificationAction(notificationId).catch(() => {});
     });
 
-    chrome.notifications.onButtonClicked.addListener((notificationId) => {
+    chrome.notifications.onButtonClicked?.addListener((notificationId) => {
       handleNotificationAction(notificationId).catch(() => {});
     });
   }

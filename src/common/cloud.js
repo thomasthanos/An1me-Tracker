@@ -67,7 +67,7 @@ const firebaseConfig = {
   const _storageGet = globalThis.AnimeTrackerUtils.storage.get;
 
   function _sendAuthMutation(message) {
-    if (typeof window === "undefined" && typeof bgMutateFirebaseAuth === "function") {
+    if (typeof bgMutateFirebaseAuth === "function") {
       return bgMutateFirebaseAuth(message);
     }
 

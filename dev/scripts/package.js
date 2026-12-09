@@ -1,15 +1,16 @@
 // Builds the extension package: only the files the browser loads, nothing from the repo around them.
 //
-//   node dev/scripts/package.js                  → dist/an1me-tracker/         (Chrome: load it unpacked)
-//   node dev/scripts/package.js --target safari  → dist/an1me-tracker-safari/  (input for Safari's packager)
+//   node dev/scripts/package.js                  → dist/an1me-tracker/          (Chrome: load it unpacked)
+//   node dev/scripts/package.js --target safari  → dist/an1me-tracker-safari/   (input for Safari's packager)
+//   node dev/scripts/package.js --target firefox → dist/an1me-tracker-firefox/  (Firefox: load temporary or zip)
 //   add --zip                                → also dist/<folder>-<version>.zip
 //
 // Screenshots, tests, docs and agent notes live next to the extension in the repo but are never read
 // at runtime. The package is an allowlist of runtime entries, and every file the manifest, popup.html
 // and background.js point at is checked to exist in it, so a missing file fails here, not in the browser.
 //
-// The Safari package is the same extension with the manifest entries Safari does not implement removed;
-// the code feature-detects those APIs, so there is no second manifest to keep in step.
+// Target packages reuse the same source extension with browser-specific manifest transforms;
+// the runtime code feature-detects those APIs, so there is no second manifest to keep in step.
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
@@ -18,10 +19,15 @@ const ROOT = path.join(__dirname, "../..");
 const DIST = path.join(ROOT, "dist");
 const targetIndex = process.argv.indexOf("--target");
 const TARGET = targetIndex > -1 ? process.argv[targetIndex + 1] : "chrome";
-if (!["chrome", "safari"].includes(TARGET)) throw new Error(`Unknown --target ${TARGET} (chrome or safari)`);
-const NAME = TARGET === "safari" ? "an1me-tracker-safari" : "an1me-tracker";
+if (!["chrome", "safari", "firefox"].includes(TARGET)) {
+  throw new Error(`Unknown --target ${TARGET} (chrome, safari, or firefox)`);
+}
+const NAME = TARGET === "chrome" ? "an1me-tracker" : `an1me-tracker-${TARGET}`;
 const OUT = path.join(DIST, NAME);
 const RUNTIME_ENTRIES = ["manifest.json", "background.js", "popup.html", "src"];
+
+const FIREFOX_GECKO_ID = "an1me-tracker@thomasthanos.github.io";
+const UNSUPPORTED_FIREFOX_PERMISSIONS = Object.freeze(["sidePanel"]);
 
 // Safari has no identity (Google / AniList OAuth), notifications or side panel APIs, and its host set is
 // decided by ios-permissions.js rather than by whatever the desktop manifest happens to require: the two
@@ -47,7 +53,10 @@ function manifestReferences(manifest) {
   Object.values(manifest.action?.default_icon || {}).forEach(add);
   add(manifest.action?.default_popup);
   add(manifest.side_panel?.default_path);
+  add(manifest.sidebar_action?.default_panel);
+  Object.values(manifest.sidebar_action?.default_icon || {}).forEach(add);
   add(manifest.background?.service_worker);
+  for (const bgScript of manifest.background?.scripts || []) add(bgScript);
   for (const script of manifest.content_scripts || []) {
     (script.js || []).forEach(add);
     (script.css || []).forEach(add);
@@ -99,20 +108,49 @@ function zipPackage(version) {
   return zipPath;
 }
 
+function toFirefoxManifest(manifest, bgScripts) {
+  const firefox = {
+    ...manifest,
+    permissions: (manifest.permissions || []).filter((p) => !UNSUPPORTED_FIREFOX_PERMISSIONS.includes(p)),
+  };
+  const sidebarPanel = manifest.side_panel?.default_path || manifest.action?.default_popup || "popup.html";
+  delete firefox.side_panel;
+  firefox.sidebar_action = {
+    default_panel: sidebarPanel,
+    default_title: manifest.name || "An1me.to Tracker",
+    ...(manifest.action?.default_icon ? { default_icon: manifest.action.default_icon } : {}),
+  };
+  const entry = manifest.background?.service_worker || "background.js";
+  firefox.background = {
+    scripts: [...bgScripts, entry],
+  };
+  firefox.browser_specific_settings = {
+    gecko: {
+      id: FIREFOX_GECKO_ID,
+      strict_min_version: "140.0",
+    },
+  };
+  return firefox;
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 RUNTIME_ENTRIES.forEach(copyEntry);
 
 const manifestPath = path.join(OUT, "manifest.json");
 let manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+const bgImports = importScriptsReferences(path.join(OUT, "background.js"));
 if (TARGET === "safari") {
   manifest = toSafariManifest(manifest);
+  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+} else if (TARGET === "firefox") {
+  manifest = toFirefoxManifest(manifest, bgImports);
   fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 }
 const references = new Set([
   ...manifestReferences(manifest),
   ...htmlReferences(path.join(OUT, "popup.html")),
-  ...importScriptsReferences(path.join(OUT, "background.js")),
+  ...bgImports,
 ]);
 const missing = [...references].filter((ref) => !fs.existsSync(path.join(OUT, ref)));
 if (missing.length > 0) {
